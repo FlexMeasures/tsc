@@ -47,12 +47,13 @@ For a MINOR or MAJOR release:
 
 - [ ] Run automated tests via `uv run poe test`.
 - [ ] Create the docker compose stack (this tests building and also creates the Docker image for release):
-  - `docker rm flexmeasures-server-1 flexmeasures-worker-1; docker rmi flexmeasures-server flexmeasures-worker`  (might need a `docker compose down` if you've built earlier)
+  - `docker rm flexmeasures-release-server-1 flexmeasures-release-worker-1; docker rmi flexmeasures-release-server flexmeasures-release-worker`  (might need a `docker compose down` if you've built earlier)
   - `docker compose build`  (Is the `docker-compose-data` dir posing a permission problem? Delete it first with `sudo rm -rf docker-compose-data`.)
 
 For a MINOR or MAJOR release:
 
 - [ ] Run a quick QA to see problems not covered by tests: We'll bring up [our docker compose stack](https://flexmeasures.readthedocs.io/en/latest/dev/docker-compose.html#seeing-it-work-running-the-toy-tutorial) for this:
+  - [ ] Make sure first that `LOGGING_LEVEL` is not "DEBUG", but higher (the worker can time out otherwise)
   - [ ] `docker compose up`  # already makes a toy account in container
   - [ ] Run the tutorials and check for errors, occasionally look at the graphs and compare to the ones in the docs:
     - [ ] `./documentation/tut/scripts/run-tutorial-in-docker.sh`  (should create a schedule)
@@ -63,15 +64,14 @@ For a MINOR or MAJOR release:
     - Note 1: If midnight goes by between `docker compose up` and a live test like the tutorials, the data might be not what tests expect anymore. 
     - Note 2: If you repeat the tutorials, you may need to re-create the toy account. For that, you might need to `rm /usr/var/flexmeasures-instance/.toy-account-created` in the server container.
   - [ ] (MAJOR release) Also check with `--as-job`, as that touches different code:
-    - `TOMORROW=$(date --date="next day" '+%Y-%m-%d'); docker exec -it flexmeasures-worker-1 bash -c "flexmeasures add schedule --sensor 2 --flex-context '{\"consumption-price\": {\"sensor\": 1}}' --start ${TOMORROW}T07:00+01:00 --duration PT12H --soc-at-start 50% --flex-model '{\"soc-min\": \"225 kWh\"}' --as-job"`  # the output should tell you that a job was added to the queue
-    - `docker logs flexmeasures-worker-1`  # this should tell you if schedule creation went well, e.g. "Job 0b0bf442-799b-47e0-b6d7-6ac1b732bde9 made schedule"
-  - [ ] Do a quick UI test: log in toy-user, select battery asset, view Graphs page (select Today and Tomorrow in date picker ― you should see the schedule).
+    - `TOMORROW=$(date --date="next day" '+%Y-%m-%d'); docker exec -it flexmeasures-release-worker-1 bash -c "flexmeasures add schedule --sensor 2 --flex-context '{\"consumption-price\": {\"sensor\": 1}}' --start ${TOMORROW}T07:00+01:00 --duration PT12H --soc-at-start 50% --flex-model '{\"soc-min\": \"225 kWh\"}' --as-job"`  # the output should tell you that a job was added to the queue
+    - `docker logs flexmeasures-release-worker-1`  # this should tell you if schedule creation went well, e.g. "Job 0b0bf442-799b-47e0-b6d7-6ac1b732bde9 made schedule"
+  - [ ] Do a quick UI test: log in toy-user, select "toy-building" asset, view Graphs page (select Today and Tomorrow in date picker ― you should see the schedule).
     - The cleanest approach is to do this in a new incognito/private browser window. Hit F12 and check in the dev console if there are errors in the Network & Console tabs.
-  - Run the HEMS script via the client (testing much of the FlexMeasures API as well):
-    - [ ] Go to your flexmeasures-client repo (or clone one) and edit the HEMS config at `examples/HEMS/const.py`. Set username and password to the toy user credentials ("toy-user@flexmeasures.io", "toy-password")
-    - [ ] Start the script with `uv run python HEMS_setup.py`
-    - [ ] Check the output
-    - [ ] Browse the results at `http://localhost:5000/TODO`. There should be schedules around 15 Jan 2030, as well as daily KPIs. Note: last time, this worked with a local FM server. but reporters crashed with FM running in docker compose. Needs another round of testing.
+  - [ ] Finally, run the HEMS script via the client (testing much of the FlexMeasures API as well):
+    - [ ] Go to your flexmeasures-client repo (or clone one) and go to the `HEMS` dir: `cd examples/HEMS`.
+    - [ ] Edit the HEMS config at `const.py`. Make sure username and password are set to the toy user credentials ("toy-user@flexmeasures.io", "toy-password")
+    - [ ] Browse the results at `http://localhost:5000/` -> "My Account" -> search for the "MY Building" asset -> vie the "Graphs" page. There should be schedules around 15 Jan 2030, as well as daily KPIs.
 
 ### Release steps
 
@@ -102,8 +102,8 @@ For a MINOR or MAJOR release:
 - [ ] Release to Docker Hub:
   - [ ] In the `flexmeasures-release` folder, checkout the right tag: `git checkout v<major>.<minor>.<patch>`
   - [ ] Re-build, because we want the new git version tag to be part of it: `docker compose build`
-  - [ ] `docker tag flexmeasures-server:latest lfenergy/flexmeasures:v<major>.<minor>.<patch>`
-  - [ ] `docker tag flexmeasures-server:latest lfenergy/flexmeasures:latest`
+  - [ ] `docker tag flexmeasures-release-server:latest lfenergy/flexmeasures:v<major>.<minor>.<patch>`
+  - [ ] `docker tag flexmeasures-release-server:latest lfenergy/flexmeasures:latest`
   - [ ] `docker login -u flexmeasures`  # Credentials for the Docker account are in Seita's keepass store. When using Docker Desktop (maybe for all Docker demons), you need a GPG key to use the Linux pass-store (https://docs.docker.com/desktop/get-started/#sign-in-to-docker-desktop)
   - `docker push lfenergy/flexmeasures:v<major>.<minor>.<patch>`
   - `docker push lfenergy/flexmeasures:latest`
@@ -126,7 +126,7 @@ For a MINOR or MAJOR release:
 - [ ] (MINOR or MAJOR) Upgrade dependencies now, so they are well-tested when the next version is released. This should be done in a PR to discuss. This way, we spend the most time with newer versions before the next release (so issues are likely to bubble up). Certainly if `uv run poe test` is not successful, we have more work right away.  Also, this is a good moment to try removing conflict-related version limits (see pyproject.toml) 
   - [ ] `git checkout -b chore/upgrade-dependencies-for-v<major>.<minor+1>`  # this branch will be the basis for the PR
   - [ ] `uv lock --upgrade`
-  - [ ] `uv sync`
+  - [ ] `uv sync --group dev --group test`
   - [ ] `git diff | vim -`  # manually inspect which version jumps are major (with uv.lock, there needs to be a good way to do this ... right now it's difficult), mention in PR
   - [ ] `uv run poe test` or `uv run pytest -x`  # if this goes well, we can rather quickly merge the PR, if it fails, we have work to do
   - [ ] Create PR. Mention larger version jumps, removed version limits and observed test failures. Tag the PR with `dependency-hygiene`, so we have a papertrail of us doing this regularly.
