@@ -22,7 +22,7 @@ This checklist guides you through preparing, testing and documenting a release.
   3. PATCH version when you make backwards compatible bug fixes.
 - Work on a fresh copy of the repo:
   - [ ] `git clone git@github.com:FlexMeasures/flexmeasures.git flexmeasures-release`
-  - [ ] `cd flexmeasures`
+  - [ ] `cd flexmeasures-release`
   - [ ] `uv sync --group dev --group test`
 - Be sure you only work on FlexMeasures core. The `FLEXMEASURES_PLUGINS` setting should not be set.
 
@@ -85,29 +85,24 @@ For a MINOR or MAJOR release:
   - local changes: `git commit -S -sam "changelog updates for v<major>.<minor>"`
   - `git push`
   - (PATCH) `git checkout` the patch release branch, backport the change log updates, and `git push` again
-  - Add the version tag: `git tag -s -a v<major>.<minor>.<patch> -m ""`
+  - Add the version tag: `git tag -s -a v<major>.<minor>.<patch> -m ""` NOTE: For pre-release images, append "rcX" (e.g. X=1)
   - `git push --tags`
-- [ ] Create [a release on GitHub](https://github.com/FlexMeasures/flexmeasures/releases) based on the new tag (you can copy the title from your blog post and also paste the change log notes in there; the "Generate release notes" button is also cool; code assets are added automatically)
-- [ ] [GitHub Actions](https://github.com/FlexMeasures/flexmeasures/actions)
+- [ ] Create [a release on GitHub](https://github.com/FlexMeasures/flexmeasures/releases) based on the new tag
+  - [ ] You can copy the title from your blog post and also paste the change log notes in there; the "Generate release notes" button is also cool; code assets are added automatically)
+  - [ ] NOTE: You can also create a release-candidate this way, select “Set as a pre-release.” Then, the Docker image will not be labelled ``latest`` and GitHub also marks it appropriately.
   - [ ] Check your [GitHub notifications](https://github.com/notifications) or emails for an approval request to release to PyPI (or ask one of the maintainers of the `pypi` environment of the FlexMeasures repository on GitHub). Approve the deployment.
+  - [ ] You can follow the release process at [GitHub Actions](https://github.com/FlexMeasures/flexmeasures/actions)
   - [ ] Check whether the new release made it to [PyPI](https://pypi.org/p/flexmeasures)
+  - [ ] Check whether the new release made it to [DockerHub](https://hub.docker.com/r/lfenergy/flexmeasures/tags). If you did not check "Pre-release", the `latest` image should also be updated. If Docker publication needs to be retried (or you do not yet want an official GH and Pypi release), manually run the “Publish Docker image” workflow with the existing Git tag. Select “Also push as latest” only when retrying a stable release.
   - [ ] Check if the documentation builds on [readthedocs.org](https://readthedocs.org/projects/flexmeasures/builds/) (login via Github)
 - [ ] (MINOR or MAJOR) Publish the blog post in Publii ("Sync your website") - if you need a Github token, you can generate one [like this](https://github.com/settings/tokens/new?scopes=public_repo,repo_deployment&description=Token%20for%20Deployment%20to%20GitHub%20Pages). Other Server settings for [Publii under Github Pages](https://getpublii.com/docs/host-static-website-github-pages.html): "Website URL":"flexmeasures.io", "API Server": "api.github.com", "Username": "FlexMeasures", "Repository": "website".
 - [ ] Test PyPI release
+  - The GitHub release 
   - Test (in some fresh context) if pip installs the fresh version:
     - `python3 -m venv testing-fm-latest; source testing-fm-latest/bin/activate`
     - `pip install --upgrade flexmeasures`  # should download & install new version
     - `python -c "from flexmeasures import __version__; print(__version__)"` # should print your new version
     - `deactivate && rm -rf testing-fm-latest`
-- [ ] Release to Docker Hub:
-  - [ ] In the `flexmeasures-release` folder, checkout the right tag: `git checkout v<major>.<minor>.<patch>`
-  - [ ] Re-build, because we want the new git version tag to be part of it: `docker compose build`
-  - [ ] `docker tag flexmeasures-release-server:latest lfenergy/flexmeasures:v<major>.<minor>.<patch>`
-  - [ ] `docker tag flexmeasures-release-server:latest lfenergy/flexmeasures:latest`
-  - [ ] `docker login -u flexmeasures`  # Credentials for the Docker account are in Seita's keepass store. When using Docker Desktop (maybe for all Docker demons), you need a GPG key to use the Linux pass-store (https://docs.docker.com/desktop/get-started/#sign-in-to-docker-desktop)
-  - `docker push lfenergy/flexmeasures:v<major>.<minor>.<patch>`
-  - `docker push lfenergy/flexmeasures:latest`
-  - Check on https://hub.docker.com/r/lfenergy/flexmeasures/tags
 - [ ] Mention the release (with link to the blog post) on:
   - [ ] the @flexmeasures@fosstodon.org Mastodon account
   - [ ] the FlexMeasures mailing list
