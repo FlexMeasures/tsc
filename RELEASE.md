@@ -20,11 +20,6 @@ This checklist guides you through preparing, testing and documenting a release.
   1. MAJOR version when you make incompatible API changes,
   2. MINOR version when you add functionality in a backwards compatible manner, and
   3. PATCH version when you make backwards compatible bug fixes.
-- Work on a fresh copy of the repo:
-  - [ ] `git clone git@github.com:FlexMeasures/flexmeasures.git flexmeasures-release`
-  - [ ] `cd flexmeasures-release`
-  - [ ] `uv sync --group dev --group test`
-- Be sure you only work on FlexMeasures core. The `FLEXMEASURES_PLUGINS` setting should not be set.
 
 
 For a PATCH release:
@@ -45,33 +40,9 @@ For a MINOR or MAJOR release:
 
 ### Test steps
 
-- [ ] Run automated tests via `uv run poe test`.
-- [ ] Create the docker compose stack (this tests building and also creates the Docker image for release):
-  - `docker rm flexmeasures-release-server-1 flexmeasures-release-worker-1; docker rmi flexmeasures-release-server flexmeasures-release-worker`  (might need a `docker compose down` if you've built earlier)
-  - `docker compose build`  (Is the `docker-compose-data` dir posing a permission problem? Delete it first with `sudo rm -rf docker-compose-data`.)
+- [ ] Go to [the QA action page](https://github.com/FlexMeasures/flexmeasures/actions/workflows/docker-qa.yml) and manually request a fresh run. This will run 6 tutorials and the HEMS script via the FlexMeasures client.
+- [ ] After ca. 15 minutes, it sgould be green
 
-For a MINOR or MAJOR release:
-
-- [ ] Run a quick QA to see problems not covered by tests: We'll bring up [our docker compose stack](https://flexmeasures.readthedocs.io/en/latest/dev/docker-compose.html#seeing-it-work-running-the-toy-tutorial) for this:
-  - [ ] Make sure first that `LOGGING_LEVEL` is not "DEBUG", but higher (the worker can time out otherwise)
-  - [ ] `docker compose up`  # already makes a toy account in container
-  - [ ] Run the tutorials and check for errors, occasionally look at the graphs and compare to the ones in the docs:
-    - [ ] `./documentation/tut/scripts/run-tutorial-in-docker.sh`  (should create a schedule)
-    - [ ] `./documentation/tut/scripts/run-tutorial2-in-docker.sh`  (also a schedule)
-    - [ ] `./documentation/tut/scripts/run-tutorial3-in-docker.sh`  (two schedules, the 2nd PV & battery)
-    - [ ] `./documentation/tut/scripts/run-tutorial4-in-docker.sh`  (process schedules, but are not shown)
-    - [ ] `./documentation/tut/scripts/run-tutorial5-in-docker.sh`  (multiple reports)
-    - Note 1: If midnight goes by between `docker compose up` and a live test like the tutorials, the data might be not what tests expect anymore. 
-    - Note 2: If you repeat the tutorials, you may need to re-create the toy account. For that, you might need to `rm /usr/var/flexmeasures-instance/.toy-account-created` in the server container.
-  - [ ] (MAJOR release) Also check with `--as-job`, as that touches different code:
-    - `TOMORROW=$(date --date="next day" '+%Y-%m-%d'); docker exec -it flexmeasures-release-worker-1 bash -c "flexmeasures add schedule --sensor 2 --flex-context '{\"consumption-price\": {\"sensor\": 1}}' --start ${TOMORROW}T07:00+01:00 --duration PT12H --soc-at-start 50% --flex-model '{\"soc-min\": \"225 kWh\"}' --as-job"`  # the output should tell you that a job was added to the queue
-    - `docker logs flexmeasures-release-worker-1`  # this should tell you if schedule creation went well, e.g. "Job 0b0bf442-799b-47e0-b6d7-6ac1b732bde9 made schedule"
-  - [ ] Do a quick UI test: log in toy-user, select "toy-building" asset, view Graphs page (select Today and Tomorrow in date picker ― you should see the schedule).
-    - The cleanest approach is to do this in a new incognito/private browser window. Hit F12 and check in the dev console if there are errors in the Network & Console tabs.
-  - [ ] Finally, run the HEMS script via the client (testing much of the FlexMeasures API as well):
-    - [ ] Go to your flexmeasures-client repo (or clone one) and go to the `HEMS` dir: `cd examples/HEMS`.
-    - [ ] Edit the HEMS config at `const.py`. Make sure username and password are set to the toy user credentials ("toy-user@flexmeasures.io", "toy-password")
-    - [ ] Browse the results at `http://localhost:5000/` -> "My Account" -> search for the "MY Building" asset -> vie the "Graphs" page. There should be schedules around 15 Jan 2030, as well as daily KPIs.
 
 ### Release steps
 
@@ -92,14 +63,14 @@ For a MINOR or MAJOR release:
   - [ ] NOTE: You can also create a release-candidate this way, select “Set as a pre-release.” Then, the Docker image will not be labelled ``latest`` and GitHub also marks it appropriately.
   - [ ] Check your [GitHub notifications](https://github.com/notifications) or emails for an approval request to release to PyPI (or ask one of the maintainers of the `pypi` environment of the FlexMeasures repository on GitHub). Approve the deployment.
   - [ ] You can follow the release process at [GitHub Actions](https://github.com/FlexMeasures/flexmeasures/actions)
-  - [ ] Check whether the new release made it to [PyPI](https://pypi.org/p/flexmeasures)
+  - [ ] Check whether the new release made it to [PyPI](https://pypi.org/p/flexmeasures)  (this one does its own run of the QA workflow, so it takes a while)
   - [ ] Check whether the new release made it to [DockerHub](https://hub.docker.com/r/lfenergy/flexmeasures/tags). If you did not check "Pre-release", the `latest` image should also be updated. If Docker publication needs to be retried (or you do not yet want an official GH and Pypi release), manually run the “Publish Docker image” workflow with the existing Git tag. Select “Also push as latest” only when retrying a stable release.
   - [ ] Check if the documentation builds on [readthedocs.org](https://readthedocs.org/projects/flexmeasures/builds/) (login via Github)
 - [ ] (MINOR or MAJOR) Publish the blog post in Publii ("Sync your website") - if you need a Github token, you can generate one [like this](https://github.com/settings/tokens/new?scopes=public_repo,repo_deployment&description=Token%20for%20Deployment%20to%20GitHub%20Pages). Other Server settings for [Publii under Github Pages](https://getpublii.com/docs/host-static-website-github-pages.html): "Website URL":"flexmeasures.io", "API Server": "api.github.com", "Username": "FlexMeasures", "Repository": "website".
 - [ ] Test PyPI release
   - The GitHub release 
   - Test (in some fresh context) if pip installs the fresh version:
-    - `python3 -m venv testing-fm-latest; source testing-fm-latest/bin/activate`
+    - `python3.14 -m venv testing-fm-latest; source testing-fm-latest/bin/activate`  # make sure this uses a supported Python
     - `pip install --upgrade flexmeasures`  # should download & install new version
     - `python -c "from flexmeasures import __version__; print(__version__)"` # should print your new version
     - `deactivate && rm -rf testing-fm-latest`
